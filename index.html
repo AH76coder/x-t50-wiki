@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X-T50 Wiki</title><meta name="robots" content="noindex"><meta name="theme-color" content="#075f45"><meta name="apple-mobile-web-app-title" content="X-T50 Wiki"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="symbol-192.png"><link rel="apple-touch-icon" href="symbol-180.png">
+<style>body{margin:0;min-height:100vh;background:#075f45;color:#fff;font:17px/1.5 -apple-system,"Segoe UI",sans-serif}form{max-width:420px;margin:auto;padding:18vh 24px 24px}h1{font-size:30px;line-height:1.1;margin:0 0 20px}label{display:block;font-weight:600;margin-bottom:6px}input,button{font:inherit;box-sizing:border-box;width:100%;min-height:48px;border:0;border-radius:6px;padding:10px 14px}input{background:#fff;color:#16201c}button{margin-top:12px;background:#16201c;color:#fff;font-weight:600}button:disabled{opacity:.6}:focus-visible{outline:3px solid #ff7a66;outline-offset:2px}#s{min-height:3em;margin:12px 0}</style></head>
+<body><form id="f" hidden><h1>X-T50 Wiki</h1><input type="text" autocomplete="username" value="X-T50 Wiki" hidden><label for="p">Passwort</label><input id="p" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required><button id="b">Öffnen</button><p id="s" role="status"></p></form>
+<script>{
+// Entschlüsselt inhalt.bin (12 Byte IV, dann AES-256-GCM) und zeigt das Wiki an.
+const $=i=>document.getElementById(i),SALZ=Uint8Array.from(atob('aXJ9izLjNuxRJinkpStOJw=='),c=>c.charCodeAt(0));
+const lager=(art,fn)=>new Promise((ja,nein)=>{const r=indexedDB.open('xt50-schluessel',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>nein(r.error);r.onsuccess=()=>{const t=r.result.transaction('s',art),e=fn(t.objectStore('s'));t.oncomplete=()=>{ja(e.result);r.result.close()};t.onerror=()=>nein(t.error)}});
+const daten=fetch('inhalt.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()});daten.catch(()=>{});
+const oeffne=async k=>{const d=await daten;return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},k,d.slice(12)))};
+const zeige=h=>{document.open();document.write(h);document.close()};
+const schluessel=async p=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:SALZ,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(p.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+function frage(){$('f').hidden=false;navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
+$('f').onsubmit=async e=>{e.preventDefault();$('b').disabled=true;$('s').textContent='Wird geöffnet …';
+ try{await daten}catch{$('s').textContent='Das Wiki konnte nicht geladen werden. Prüfe die Internetverbindung und öffne die App neu.';$('b').disabled=false;return}
+ try{const k=await schluessel($('p').value),h=await oeffne(k);await lager('readwrite',s=>s.put(k,'k')).catch(()=>{});zeige(h)}catch{$('s').textContent='Das Passwort stimmt nicht.';$('b').disabled=false}};
+lager('readonly',s=>s.get('k')).then(async k=>{if(!k)throw 0;return oeffne(k)}).then(zeige,frage);
+}</script></body></html>
