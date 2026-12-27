@@ -1,5 +1,5 @@
 // Von bauen.mjs erzeugt: FASSUNG und DATEIEN. Eine neue Fassung wird erst aktiv, wenn alle Dateien geladen sind.
-const FASSUNG='238f4ed05992',DATEIEN=["inhalt.bin","index.html","manifest.webmanifest","symbol-180.png","symbol-192.png","symbol-512.png","schrift/Barlow-400.woff2","schrift/Barlow-500.woff2","schrift/Barlow-600.woff2","schrift/BarlowSemiCondensed-600.woff2","schrift/BarlowSemiCondensed-700.woff2"],LAGER='wiki-'+FASSUNG;
+const FASSUNG='27ed06d68ad5',DATEIEN=["inhalt.bin","index.html","manifest.webmanifest","symbol-180.png","symbol-192.png","symbol-512.png","schrift/Barlow-400.woff2","schrift/Barlow-500.woff2","schrift/Barlow-600.woff2","schrift/BarlowSemiCondensed-600.woff2","schrift/BarlowSemiCondensed-700.woff2"],LAGER='wiki-'+FASSUNG;
 const lade=async()=>{const c=await caches.open(LAGER);await Promise.all(DATEIEN.map(async d=>{const r=await fetch((d=='index.html'?'./':d)+'?v='+FASSUNG,{cache:'reload'});if(!r.ok)throw Error(d+' '+r.status);
  // Neu verpackt, weil Browser umgeleitete Antworten beim Öffnen der App ablehnen.
  await c.put(new URL(d,registration.scope).href,new Response(await r.blob(),{headers:{'content-type':r.headers.get('content-type')||'application/octet-stream'}}))}))};
