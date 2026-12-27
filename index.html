@@ -8,12 +8,16 @@
 const $=i=>document.getElementById(i),SALZ=Uint8Array.from(atob('aXJ9izLjNuxRJinkpStOJw=='),c=>c.charCodeAt(0));
 const lager=(art,fn)=>new Promise((ja,nein)=>{const r=indexedDB.open('xt50-schluessel',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>nein(r.error);r.onsuccess=()=>{const t=r.result.transaction('s',art),e=fn(t.objectStore('s'));t.oncomplete=()=>{ja(e.result);r.result.close()};t.onerror=()=>nein(t.error)}});
 const daten=fetch('inhalt.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()});daten.catch(()=>{});
-const oeffne=async k=>{const d=await daten;return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},k,d.slice(12)))};
+const oeffne=async b=>{const d=await daten,k=b instanceof CryptoKey?b:await crypto.subtle.importKey('raw',b,'AES-GCM',false,['decrypt']);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(0,12)},k,d.slice(12)))};
 const zeige=h=>{document.open();document.write(h);document.close()};
-const schluessel=async p=>crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:SALZ,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(p.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+const schluessel=async p=>new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:SALZ,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(p.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveBits']),256));
+// Der Schlüssel (nicht das Passwort) liegt als einfache Bytes an zwei Stellen auf dem Gerät,
+// falls eine davon auf dem iPhone nicht verfügbar ist.
+const merke=async b=>{try{localStorage.setItem('xt50-schluessel',btoa(String.fromCharCode(...b)))}catch{}await lager('readwrite',s=>s.put(b,'k')).catch(()=>{});navigator.storage?.persist?.().catch(()=>{})};
+const gemerkt=[()=>{const t=localStorage.getItem('xt50-schluessel');return t&&Uint8Array.from(atob(t),c=>c.charCodeAt(0))},()=>lager('readonly',s=>s.get('k'))];
 function frage(){$('f').hidden=false;navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
 $('f').onsubmit=async e=>{e.preventDefault();$('b').disabled=true;$('s').textContent='Wird geöffnet …';
  try{await daten}catch{$('s').textContent='Das Wiki konnte nicht geladen werden. Prüfe die Internetverbindung und öffne die App neu.';$('b').disabled=false;return}
- try{const k=await schluessel($('p').value),h=await oeffne(k);await lager('readwrite',s=>s.put(k,'k')).catch(()=>{});zeige(h)}catch{$('s').textContent='Das Passwort stimmt nicht.';$('b').disabled=false}};
-lager('readonly',s=>s.get('k')).then(async k=>{if(!k)throw 0;return oeffne(k)}).then(zeige,frage);
+ try{const k=await schluessel($('p').value),h=await oeffne(k);await merke(k);zeige(h)}catch{$('s').textContent='Das Passwort stimmt nicht.';$('b').disabled=false}};
+(async()=>{for(const hole of gemerkt)try{const k=await hole();if(k)return zeige(await oeffne(k))}catch{}frage()})();
 }</script></body></html>
